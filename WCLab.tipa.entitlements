@@ -5,7 +5,7 @@
   照能用的巨魔 GUI app（TrollFools）那套来，取其中文件访问 + GUI 相关的子集：
 
   - no-sandbox：去掉沙盒、拿到全盘读写；按 README 这个选项仍保留 app 自己的数据容器，所以能正常启动。
-    （不加 container-required=false / no-container，那两个会真的拿掉容器，iOS 16 上启动即被杀。）
+    （不加 container-required=false / no-container，那两个会真的拿掉容器，iOS 15/16 上启动即被杀。）
   - platform-application：GUI app 脱沙盒后要靠它当「平台二进制」才连得上 backboardd / frontboard 等渲染和场景服务，
     否则启动就被杀、还不留日志。
   - IOKit 用户客户端例外：platform-application 会收紧 IOKit，GUI 渲染需要 IOSurface / IOMobileFramebuffer / AGXDevice 等。

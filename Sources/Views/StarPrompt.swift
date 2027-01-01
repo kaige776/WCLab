@@ -31,7 +31,7 @@ final class StarPromptController: ObservableObject {
         didSchedule = true
         guard state == nil else { return }
         Task {
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
             guard !Task.isCancelled else { return }
             // 这次安装只弹一次。
             defaults.set("shown", forKey: Key.state)
@@ -97,7 +97,6 @@ struct StarPromptView: View {
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-        .presentationDetents([.height(340)])
-        .presentationDragIndicator(.visible)
+        .compatHeightDetent(340)
     }
 }

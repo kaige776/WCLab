@@ -9,11 +9,11 @@ import SwiftUI
 
 enum VersionInfo {
     /// 巨魔版最低系统。
-    static let trollMin = "iOS 16.0"
+    static let trollMin = "iOS 15.0"
     /// 侧载 / 自签走 worse_query 的上限。
     static let sideloadMax = "iOS 27.3 beta 1"
     /// 关于页「兼容系统」那一行的概括。
-    static let summary = String(localized: "TrollStore 16.0+ · Sideload ≤ 27.3b1")
+    static let summary = String(localized: "TrollStore 15.0+ · Sideload ≤ 27.3b1")
     /// 当前设备系统版本。
     static var current: String { UIDevice.current.systemVersion }
 }
@@ -33,7 +33,7 @@ enum InstallGuide {
         InstallRoute(
             title: String(localized: "TrollStore"),
             badge: ".tipa",
-            support: String(localized: "iOS 16.0 and later"),
+            support: String(localized: "iOS 15.0 and later"),
             points: [String(localized: "Works on any iOS version TrollStore can be installed on"), String(localized: "Reads and writes the WeChat container directly")],
             note: String(localized: "It works when the sandbox self-check shows direct: ok.")
         ),
@@ -99,7 +99,7 @@ struct OnboardingView: View {
     var onContinue: () -> Void
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 Section {
                     HStack(spacing: 14) {
@@ -114,20 +114,20 @@ struct OnboardingView: View {
 
                 Section(String(localized: "Compatibility")) {
                     ForEach(InstallGuide.routes) { route in
-                        LabeledContent {
+                        CompatLabeledContent {
                             Text(route.support).multilineTextAlignment(.trailing)
                         } label: {
                             Text(route.title)
                         }
                     }
-                    LabeledContent("iOS", value: "\(VersionInfo.current)")
+                    CompatLabeledContent("iOS", value: "\(VersionInfo.current)")
                     Text(String(localized: "System access and available features vary by OS version, device and signing."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
 
                 Section {
-                    LabeledContent("hotd0g", value: String(localized: "Default"))
+                    CompatLabeledContent("hotd0g", value: String(localized: "Default"))
                     Text(String(localized: "hotd0g asks siriactionsd to resolve a forged File Provider bookmark. It needs no App Group, so it also works when sideloading."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -162,6 +162,6 @@ struct OnboardingView: View {
                 .background(.regularMaterial)
             }
         }
-        .interactiveDismissDisabled()
+        .compatInteractiveDismissDisabled()
     }
 }

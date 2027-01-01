@@ -2,10 +2,16 @@
 // Copyright (C) 2026 huamidev
 import SwiftUI
 
+private enum AboutSheet: Identifiable, Equatable {
+    case sandboxSettings
+    case guide
+
+    var id: Int { self == .sandboxSettings ? 0 : 1 }
+}
+
 struct AboutView: View {
     @EnvironmentObject private var store: WCLabStore
-    @State private var showsGroupSheet = false
-    @State private var showsGuide = false
+    @State private var sheet: AboutSheet?
 
     var body: some View {
         List {
@@ -27,7 +33,7 @@ struct AboutView: View {
                     row("Compatibility", value: VersionInfo.summary)
                 }
                 Button {
-                    showsGuide = true
+                    sheet = .guide
                 } label: {
                     Label("Install Guide", systemImage: "questionmark.circle")
                         .foregroundStyle(Color(uiColor: .label))
@@ -50,10 +56,10 @@ struct AboutView: View {
                 NavigationLink {
                     SandboxTokenView()
                 } label: {
-                    Label("Sandbox Token", systemImage: "key.horizontal")
+                    Label("Sandbox Token", systemImage: "key")
                 }
                 Button {
-                    showsGroupSheet = true
+                    sheet = .sandboxSettings
                 } label: {
                     HStack {
                         Text("Sandbox Settings")
@@ -84,13 +90,14 @@ struct AboutView: View {
         }
         .compatListSectionSpacing(16)
         .navigationTitle("About")
-        .sheet(isPresented: $showsGroupSheet) {
-            NavigationStack { SandboxSettingsView() }
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showsGuide) {
-            OnboardingView { showsGuide = false }
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .sandboxSettings:
+                NavigationView { SandboxSettingsView() }
+                    .compatMediumLargeDetents()
+            case .guide:
+                OnboardingView { sheet = nil }
+            }
         }
     }
 
@@ -214,7 +221,7 @@ struct CreditsView: View {
 
     private func credit(_ project: String, author: String, url: String) -> some View {
         Link(destination: URL(string: url)!) {
-            LabeledContent {
+            CompatLabeledContent {
                 Text(author)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

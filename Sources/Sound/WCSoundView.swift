@@ -137,12 +137,12 @@ struct WCSoundView: View {
         .onDisappear { model.stopPreview() }
         .sheet(item: Binding(get: { selection.map { SoundSheetItem(selection: $0) } },
                              set: { if $0 == nil { selection = nil } })) { item in
-            NavigationStack {
+            NavigationView {
                 SoundDetailView(selection: item.selection, container: container ?? "", app: appID, model: model) {
                     selection = nil
                 }
             }
-            .presentationDetents([.medium])
+            .compatMediumDetent()
         }
         .alert("Notification Sounds", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK", role: .cancel) { model.message = nil }
@@ -206,9 +206,9 @@ struct SoundDetailView: View {
     var body: some View {
         List {
             Section {
-                LabeledContent("File", value: name)
-                LabeledContent("Path", value: selection.entry.path)
-                LabeledContent("Duration", value: String(localized: "\(String(format: "%.1f", selection.duration)) s"))
+                CompatLabeledContent("File", value: name)
+                CompatLabeledContent("Path", value: selection.entry.path)
+                CompatLabeledContent("Duration", value: String(localized: "\(String(format: "%.1f", selection.duration)) s"))
             } footer: {
                 if name == kWeChatNotificationSound {
                     Text("This is WeChat's notification sound. After replacing it, new messages play the new sound.")

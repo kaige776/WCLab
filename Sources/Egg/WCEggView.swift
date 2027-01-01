@@ -157,10 +157,22 @@ final class WCEggModel: ObservableObject {
     }
 }
 
+private enum EggAlert: Identifiable {
+    case restore
+    case message(String)
+
+    var id: String {
+        switch self {
+        case .restore: return "restore"
+        case .message: return "message"
+        }
+    }
+}
+
 struct WCEggView: View {
     @EnvironmentObject private var store: WCLabStore
     @StateObject private var model = WCEggModel()
-    @State private var asksRestore = false
+    @State private var alert: EggAlert?
 
     private var container: String? { store.selectedContainerPath ?? store.containerPath }
 
@@ -189,7 +201,7 @@ struct WCEggView: View {
 
             if model.hasBackup {
                 Section {
-                    Button("Restore Official Easter Eggs", role: .destructive) { asksRestore = true }
+                    Button("Restore Official Easter Eggs", role: .destructive) { alert = .restore }
                         .disabled(model.busy || store.isBusy)
                 } footer: {
                     Text("Writes back the official config from before the first change and deletes the images WCLab added.")
@@ -199,18 +211,39 @@ struct WCEggView: View {
         .navigationTitle("Chat Easter Eggs")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 if model.busy || !model.loaded { ProgressView() }
             }
         }
         .task(id: container) { await model.load(container: container) }
-        .alert("Restore Official Easter Eggs?", isPresented: $asksRestore) {
-            Button("Cancel", role: .cancel) {}
-            Button("Restore", role: .destructive) { Task { if let container { await model.restore(container: container) } } }
+        .onChange(of: model.message) { message in
+            if let message { alert = .message(message) }
         }
-        .alert("Chat Easter Eggs", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
-            Button("OK", role: .cancel) { model.message = nil }
-        } message: { Text(model.message ?? "") }
+        // iOS 15 同视图只支持一个 alert，把确认框和消息提示合并。
+        .alert("Chat Easter Eggs", isPresented: Binding(
+            get: { alert != nil },
+            set: { if !$0 { alert = nil; model.message = nil } }
+        )) {
+            switch alert {
+            case .restore:
+                Button("Cancel", role: .cancel) { alert = nil }
+                Button("Restore", role: .destructive) {
+                    alert = nil
+                    Task { if let container { await model.restore(container: container) } }
+                }
+            case .message, nil:
+                Button("OK", role: .cancel) { alert = nil; model.message = nil }
+            }
+        } message: {
+            switch alert {
+            case .restore:
+                Text("Writes back the official config from before the first change and deletes the images WCLab added.")
+            case .message(let text):
+                Text(text)
+            case nil:
+                EmptyView()
+            }
+        }
     }
 }
 
@@ -338,14 +371,14 @@ struct WCEggEditView: View {
                         }
                     }
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .compatAutocorrectionDisabled()
                 }
                 .onDelete { draft.keywords.remove(atOffsets: $0) }
                 TextField(draft.keywords.isEmpty ? String(localized: "Type a keyword, press Return for the next") : String(localized: "Next keyword"), text: $newKeyword)
                     .focused($focus, equals: .new)
                     .submitLabel(.next)
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .compatAutocorrectionDisabled()
                     .onSubmit(commitKeyword)
             } header: {
                 Text("Keywords")
@@ -385,7 +418,7 @@ struct WCEggEditView: View {
                 Section {
                     TextField("Animation ID", text: Binding(get: { draft.magicEffect ?? "" }, set: { draft.magicEffect = $0 }))
                         .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                        .compatAutocorrectionDisabled()
                 } header: {
                     Text("Full-Screen Animation")
                 } footer: {
@@ -426,7 +459,7 @@ struct WCEggEditView: View {
                 if draft.isNewFormat || draft.drops.isEmpty {
                     Section {
                         ImagePickerButton(onPick: { usePhoto($0, replacing: nil) }) {
-                            Label("Add Image", systemImage: "photo.badge.plus")
+                            Label("Add Image", systemImage: "photo")
                         }
                     } footer: {
                         Text("Square images with a transparent background work best. Animated GIFs are supported.\nWith several images, each trigger picks one at random.")

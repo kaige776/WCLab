@@ -45,11 +45,11 @@ When both fail the reason for each is printed, and **About → Sandbox Settings 
 
 ## Compatibility
 
-hotd0g itself supports **iOS 15.0 – 27.3 RC** (per its upstream documentation), but this app requires **iOS 16.0 or later** (it uses NavigationStack and other iOS 16 APIs), so it cannot be installed on iOS 15. Verified on iOS 27.0.1. `worse_query` works up to iOS 27.3 beta 2 and needs alt flags on iOS 26.x. Whether the WeChat container is reachable is whatever **About → Sandbox Settings → Run Sandbox Self-Check** reports.
+This branch requires **iOS 15.0 or later**: NavigationStack, LabeledContent, ShareLink and other iOS 16 APIs have been replaced with iOS 15 implementations (installable on iPhone 7 / iOS 15.8.8). hotd0g itself supports **iOS 15.0 – 27.3 RC**. Verified on iOS 27.0.1; on iOS 15.8.8, check actual container access with About → Sandbox Settings → Run Sandbox Self-Check. `worse_query` works up to iOS 27.3 beta 2 and needs alt flags on iOS 26.x. Whether the WeChat container is reachable is whatever **About → Sandbox Settings → Run Sandbox Self-Check** reports.
 
 If signing complains that the profile does not allow a group, remove that line from `WCLab.entitlements` — hotd0g works without a group, and the app no longer ships any built-in group name.
 
-TrollStore users install the `.tipa` directly. It is ldid pseudo-signed with `com.apple.private.security.no-sandbox` (keeps its own container, drops the sandbox) plus `AppDataContainers`, so the process reads and writes the WeChat container without any escape, on any iOS version TrollStore supports (16.0 minimum). The sandbox self-check shows `direct: ok`.
+TrollStore users install the `.tipa` directly. It is ldid pseudo-signed with `com.apple.private.security.no-sandbox` (keeps its own container, drops the sandbox) plus `AppDataContainers`, so the process reads and writes the WeChat container without any escape, on any iOS version TrollStore supports (15.0 minimum). The sandbox self-check shows `direct: ok`.
 
 ## Download
 

@@ -14,10 +14,10 @@ struct SandboxSettingsView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Status", value: store.sandboxStatusText)
-                LabeledContent("App Group", value: store.appGroupName)
-                LabeledContent("Exploit", value: store.escaperMethodTitle)
-                LabeledContent("WeChat Container") {
+                CompatLabeledContent("Status", value: store.sandboxStatusText)
+                CompatLabeledContent("App Group", value: store.appGroupName)
+                CompatLabeledContent("Exploit", value: store.escaperMethodTitle)
+                CompatLabeledContent("WeChat Container") {
                     Text(store.containerPath.map { ($0 as NSString).lastPathComponent } ?? String(localized: "Not Found"))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -77,7 +77,7 @@ struct SandboxSettingsView: View {
                 TextField("group.com.example", text: $customGroup)
                     .font(.callout.monospaced())
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .compatAutocorrectionDisabled()
                     .submitLabel(.done)
                 Button("Apply and Check Again") {
                     store.applyAppGroup(customGroup.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -159,7 +159,7 @@ struct DiagnosticsTextView: View {
         .navigationTitle("Diagnostics")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     UIPasteboard.general.string = text
                 } label: {

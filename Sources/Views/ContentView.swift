@@ -4,17 +4,29 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-struct ShareURLItem: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
 struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
+    let items: [Any]
+
+    init(_ items: [Any]) { self.items = items }
+    init(url: URL) { self.items = [url] }
+
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
     func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+/// iOS 15 同一个视图只能挂一个 sheet，把内容页的几个弹窗合并成一处。
+enum ContentSheet: Identifiable {
+    case share(URL)
+    case starPrompt
+
+    var id: String {
+        switch self {
+        case .share(let url): return "share-\(url.absoluteString)"
+        case .starPrompt: return "starPrompt"
+        }
+    }
 }
 
 /// 首页上用半屏弹出的选择器。
@@ -27,7 +39,7 @@ struct ContentView: View {
     @StateObject private var store = WCLabStore()
     @State private var selectedTab = 0
     @State private var didStart = false
-    @State private var shareItem: ShareURLItem?
+    @State private var activeSheet: ContentSheet?
     @State private var manualAccountPath = ""
     @State private var picker: PickerSheet?
     @State private var showsConfigManager = false
@@ -37,7 +49,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            NavigationStack {
+            NavigationView {
                 #if targetEnvironment(simulator)
                 if ProcessInfo.processInfo.arguments.contains("--preview-containers") {
                     ContainerPickerView()
@@ -53,15 +65,15 @@ struct ContentView: View {
                 .tabItem { Label("Lab", systemImage: "square.grid.2x2") }
                 .tag(0)
 
-            NavigationStack { KeyExplorerView() }
+            NavigationView { KeyExplorerView() }
                 .tabItem { Label("Keys", systemImage: "slider.horizontal.3") }
                 .tag(1)
 
-            NavigationStack { BackupsView() }
+            NavigationView { BackupsView() }
                 .tabItem { Label("Backups", systemImage: "clock.arrow.circlepath") }
                 .tag(2)
 
-            NavigationStack {
+            NavigationView {
                 #if targetEnvironment(simulator)
                 if ProcessInfo.processInfo.arguments.contains("--preview-credits") {
                     CreditsView()
@@ -88,9 +100,14 @@ struct ContentView: View {
         )) {
             OnboardingView { guideShown = true }
         }
-        .sheet(item: $shareItem) { ShareSheet(url: $0.url) }
-        .sheet(isPresented: $starPrompt.isPresented, onDismiss: { starPrompt.sheetDismissed() }) {
-            StarPromptView(controller: starPrompt)
+        .sheet(item: $activeSheet, onDismiss: { starPrompt.sheetDismissed() }) { sheet in
+            switch sheet {
+            case .share(let url): ShareSheet(url: url)
+            case .starPrompt: StarPromptView(controller: starPrompt)
+            }
+        }
+        .onChange(of: starPrompt.isPresented) { presented in
+            if presented { activeSheet = .starPrompt }
         }
         .onChange(of: guideShown) { shown in
             if shown { starPrompt.startIfEligible() }
@@ -140,201 +157,207 @@ struct ContentView: View {
     }
 
     private var home: some View {
-        Form {
-            Section("WeChat") {
-                LabeledContent("Status", value: store.isBusy ? String(localized: "Checking…") : store.sandboxStatusText)
-                if store.wechatApps.isEmpty {
-                    // 有些签名环境下枚举不到已安装的 App，但兜底路径仍能定位到容器，这时显示容器目录名。
-                    LabeledContent("WeChat Container") {
-                        Text(store.containerPath.map { ($0 as NSString).lastPathComponent } ?? String(localized: "Not Found"))
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+        ZStack {
+            Form {
+                Section("WeChat") {
+                    CompatLabeledContent("Status", value: store.isBusy ? String(localized: "Checking…") : store.sandboxStatusText)
+                    if store.wechatApps.isEmpty {
+                        // 有些签名环境下枚举不到已安装的 App，但兜底路径仍能定位到容器，这时显示容器目录名。
+                        CompatLabeledContent("WeChat Container") {
+                            Text(store.containerPath.map { ($0 as NSString).lastPathComponent } ?? String(localized: "Not Found"))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                        }
+                    } else {
+                        pickerRow("WeChat Container", value: currentContainerBundleID) { picker = .container }
                     }
-                } else {
-                    pickerRow("WeChat Container", value: currentContainerBundleID) { picker = .container }
-                }
-                if store.accounts.isEmpty {
-                    LabeledContent("Account", value: String(localized: "Not Found"))
-                } else {
-                    pickerRow("Account", value: store.accountSelectionLabel) { picker = .account }
-                }
-                if store.accounts.isEmpty {
-                    TextField("mmexpt directory path", text: $manualAccountPath)
-                        .font(.footnote.monospaced())
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    Button("Add This Directory") {
-                        store.addManualAccount(manualAccountPath)
+                    if store.accounts.isEmpty {
+                        CompatLabeledContent("Account", value: String(localized: "Not Found"))
+                    } else {
+                        pickerRow("Account", value: store.accountSelectionLabel) { picker = .account }
                     }
-                    .disabled(manualAccountPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                if !store.allEntries.isEmpty {
-                    LabeledContent("Experiment Keys", value: String(store.allEntries.count))
-                }
-                LabeledContent("Config Source", value: store.appliedSourceText)
-            }
-
-            Section {
-                Button {
-                    store.reloadActiveSnapshot()
-                } label: {
-                    Label(store.isBusy ? String(localized: "Reading…") : (store.sandboxReady ? String(localized: "Reload Cache") : String(localized: "Detect and Read Cache")),
-                          systemImage: "arrow.clockwise")
-                }
-                .disabled(store.isBusy)
-
-                Toggle(isOn: Binding(
-                    get: { store.lockAfterWrite },
-                    set: { store.setLockAfterWrite($0) }
-                )) {
-                    Label("Lock Cache After Writing", systemImage: "lock")
+                    if store.accounts.isEmpty {
+                        TextField("mmexpt directory path", text: $manualAccountPath)
+                            .font(.footnote.monospaced())
+                            .textInputAutocapitalization(.never)
+                            .compatAutocorrectionDisabled()
+                        Button("Add This Directory") {
+                            store.addManualAccount(manualAccountPath)
+                        }
+                        .disabled(manualAccountPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    if !store.allEntries.isEmpty {
+                        CompatLabeledContent("Experiment Keys", value: String(store.allEntries.count))
+                    }
+                    CompatLabeledContent("Config Source", value: store.appliedSourceText)
                 }
 
-                if store.cacheLocked {
+                Section {
                     Button {
-                        store.unlockCache()
+                        store.reloadActiveSnapshot()
                     } label: {
-                        Label("Cache Locked · Tap to Unlock", systemImage: "lock.open")
+                        Label(store.isBusy ? String(localized: "Reading…") : (store.sandboxReady ? String(localized: "Reload Cache") : String(localized: "Detect and Read Cache")),
+                              systemImage: "arrow.clockwise")
+                    }
+                    .disabled(store.isBusy)
+
+                    Toggle(isOn: Binding(
+                        get: { store.lockAfterWrite },
+                        set: { store.setLockAfterWrite($0) }
+                    )) {
+                        Label("Lock Cache After Writing", systemImage: "lock")
+                    }
+
+                    if store.cacheLocked {
+                        Button {
+                            store.unlockCache()
+                        } label: {
+                            Label("Cache Locked · Tap to Unlock", systemImage: "lock.open")
+                        }
+                    }
+                } footer: {
+                    Text("Fully close WeChat before writing. Changes take effect the next time WeChat starts.\nLocking stops WeChat from writing its experiment table back. Once the feature works, unlock it so WeChat syncs normally again.")
+                }
+
+                Section {
+                    NavigationLink {
+                        TopMenuOrderView()
+                    } label: {
+                        Label("+ Menu", systemImage: "plus.circle")
+                    }
+                    .disabled(!store.sandboxReady || store.isBusy || store.dynaCfg == nil)
+                } header: {
+                    Text("Dynamic Config")
+                } footer: {
+                    Text("Reorder and choose the items in the + menu at the top right of Chats.")
+                }
+
+                Section {
+                    NavigationLink {
+                        WCSoundView()
+                    } label: {
+                        Label("Notification Sounds", systemImage: "bell.badge")
+                    }
+                    .disabled(store.containerPath == nil || store.isBusy)
+                    NavigationLink {
+                        WCLaunchView()
+                    } label: {
+                        Label("Launch Image", systemImage: "photo")
+                    }
+                    .disabled(store.containerPath == nil || store.isBusy)
+                    NavigationLink {
+                        WCEggView()
+                    } label: {
+                        Label("Chat Easter Eggs", systemImage: "sparkles")
+                    }
+                    .disabled(store.containerPath == nil || store.isBusy)
+                } header: {
+                    Text("Personalization")
+                } footer: {
+                    Text("Replace WeChat's notification sound and launch image, and edit chat Easter eggs.")
+                }
+
+                Section("Featured Experiments") {
+                    ForEach(store.categories) { category in
+                        NavigationLink {
+                            ExperimentCategoryView(category: category)
+                        } label: {
+                            Label(category.localizedTitle, systemImage: category.symbol)
+                        }
+                        .disabled(store.isBusy)
                     }
                 }
-            } footer: {
-                Text("Fully close WeChat before writing. Changes take effect the next time WeChat starts.\nLocking stops WeChat from writing its experiment table back. Once the feature works, unlock it so WeChat syncs normally again.")
-            }
 
-            Section {
-                NavigationLink {
-                    TopMenuOrderView()
-                } label: {
-                    Label("+ Menu", systemImage: "plus.circle")
-                }
-                .disabled(!store.sandboxReady || store.isBusy || store.dynaCfg == nil)
-            } header: {
-                Text("Dynamic Config")
-            } footer: {
-                Text("Reorder and choose the items in the + menu at the top right of Chats.")
-            }
-
-            Section {
-                NavigationLink {
-                    WCSoundView()
-                } label: {
-                    Label("Notification Sounds", systemImage: "bell.badge")
-                }
-                .disabled(store.containerPath == nil || store.isBusy)
-                NavigationLink {
-                    WCLaunchView()
-                } label: {
-                    Label("Launch Image", systemImage: "photo")
-                }
-                .disabled(store.containerPath == nil || store.isBusy)
-                NavigationLink {
-                    WCEggView()
-                } label: {
-                    Label("Chat Easter Eggs", systemImage: "sparkles")
-                }
-                .disabled(store.containerPath == nil || store.isBusy)
-            } header: {
-                Text("Personalization")
-            } footer: {
-                Text("Replace WeChat's notification sound and launch image, and edit chat Easter eggs.")
-            }
-
-            Section("Featured Experiments") {
-                ForEach(store.categories) { category in
+                Section("Experiment Config") {
                     NavigationLink {
-                        ExperimentCategoryView(category: category)
+                        ConfigManagerView(onShare: { activeSheet = .share($0) })
                     } label: {
-                        Label(category.localizedTitle, systemImage: category.symbol)
+                        Label("Remote & Local Config", systemImage: "arrow.down.doc")
+                    }
+                    .disabled(store.isBusy)
+
+                    NavigationLink {
+                        BatchDescFilterView()
+                    } label: {
+                        HStack {
+                            Label("Feature Filter", systemImage: "checklist")
+                            Spacer()
+                            if !store.disabledFeatureIDs.isEmpty {
+                                Text("\(store.disabledFeatureIDs.count) Excluded")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     .disabled(store.isBusy)
                 }
-            }
 
-            Section("Experiment Config") {
-                NavigationLink {
-                    ConfigManagerView(onShare: { shareItem = ShareURLItem(url: $0) })
-                } label: {
-                    Label("Remote & Local Config", systemImage: "arrow.down.doc")
+                Section {
+                    Button(role: .destructive) {
+                        asksReset = true
+                    } label: {
+                        Label("Restore Official Config", systemImage: "arrow.counterclockwise")
+                    }
+                    .disabled(!store.sandboxReady || store.isBusy)
+                    // 弹窗挂在按钮上，iOS 26 的气泡才指向它。
+                    .alert("Restore Official Config?", isPresented: $asksReset) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Clear and Restore", role: .destructive) { store.resetToOfficial() }
+                    } message: {
+                        Text("Deletes the official experiment cache in mmexpt (the original is backed up first) so WeChat re-fetches it from the server. Fully quit WeChat before doing this.")
+                    }
+                } footer: {
+                    Text("Use this if you changed experiments and WeChat broke. It only clears the experiment cache; chat-mute settings are kept. The server decides when to re-push, so it may not restore immediately.")
                 }
-                .disabled(store.isBusy)
 
-                NavigationLink {
-                    BatchDescFilterView()
-                } label: {
-                    HStack {
-                        Label("Feature Filter", systemImage: "checklist")
-                        Spacer()
-                        if !store.disabledFeatureIDs.isEmpty {
-                            Text("\(store.disabledFeatureIDs.count) Excluded")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                Section("Hot Update") {
+                    NavigationLink {
+                        HotUpdateView(onShare: { activeSheet = .share($0) })
+                    } label: {
+                        HStack {
+                            Label("Manage Hot Updates", systemImage: "arrow.triangle.2.circlepath")
+                            Spacer()
+                            if let ver = store.hotUpdate?.versionHex {
+                                Text(ver)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                     }
+                    .disabled(store.isBusy)
                 }
-                .disabled(store.isBusy)
-            }
 
-            Section {
-                Button(role: .destructive) {
-                    asksReset = true
-                } label: {
-                    Label("Restore Official Config", systemImage: "arrow.counterclockwise")
-                }
-                .disabled(!store.sandboxReady || store.isBusy)
-                // 弹窗挂在按钮上，iOS 26 的气泡才指向它。
-                .alert("Restore Official Config?", isPresented: $asksReset) {
-                    Button("Cancel", role: .cancel) {}
-                    Button("Clear and Restore", role: .destructive) { store.resetToOfficial() }
-                } message: {
-                    Text("Deletes the official experiment cache in mmexpt (the original is backed up first) so WeChat re-fetches it from the server. Fully quit WeChat before doing this.")
-                }
-            } footer: {
-                Text("Use this if you changed experiments and WeChat broke. It only clears the experiment cache; chat-mute settings are kept. The server decides when to re-push, so it may not restore immediately.")
-            }
-
-            Section("Hot Update") {
-                NavigationLink {
-                    HotUpdateView(onShare: { shareItem = ShareURLItem(url: $0) })
-                } label: {
-                    HStack {
-                        Label("Manage Hot Updates", systemImage: "arrow.triangle.2.circlepath")
-                        Spacer()
-                        if let ver = store.hotUpdate?.versionHex {
-                            Text(ver)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
+                Section {
+                    NavigationLink {
+                        SessionLogView()
+                    } label: {
+                        Label("Log", systemImage: "text.alignleft")
                     }
                 }
-                .disabled(store.isBusy)
             }
-
-            Section {
-                NavigationLink {
-                    SessionLogView()
-                } label: {
-                    Label("Log", systemImage: "text.alignleft")
-                }
+            // iOS 15 用隐藏的 NavigationLink 驱动外部配置文件打开后的跳转。
+            NavigationLink(destination: ConfigManagerView(onShare: { activeSheet = .share($0) }),
+                           isActive: $showsConfigManager) {
+                EmptyView()
             }
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .allowsHitTesting(false)
         }
         .navigationTitle("WCLab")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 if store.showsActivity { ProgressView() }
             }
         }
-        .navigationDestination(isPresented: $showsConfigManager) {
-            ConfigManagerView(onShare: { shareItem = ShareURLItem(url: $0) })
-        }
         .sheet(item: $picker) { sheet in
-            NavigationStack {
+            NavigationView {
                 switch sheet {
                 case .container: ContainerPickerView()
                 case .account: AccountPickerView()
                 }
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .compatMediumLargeDetents()
         }
     }
 
@@ -417,7 +440,7 @@ struct TopMenuOrderView: View {
         .navigationTitle("+ Menu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Restore Defaults") {
                     store.restoreTopMenu { shown = store.topMenuOrder }
                 }
@@ -506,7 +529,7 @@ struct ExperimentCategoryView: View {
         .navigationTitle(category.localizedTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 if store.showsActivity { ProgressView() }
             }
         }
@@ -525,10 +548,10 @@ struct ExperimentDetailSheet: View {
     @State private var verifyReport: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section("Experiment") {
-                    LabeledContent("Name", value: experiment.localizedTitle)
+                    CompatLabeledContent("Name", value: experiment.localizedTitle)
                     ForEach(experiment.keys, id: \.key) { kv in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(kv.key)
@@ -546,7 +569,7 @@ struct ExperimentDetailSheet: View {
                         TextField("Target value", text: $customValue)
                             .font(.system(.body, design: .monospaced))
                             .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .compatAutocorrectionDisabled()
                         Button("Write to WeChat Cache") {
                             store.writeCustomKey(key: single.key, value: customValue)
                             dismiss()
@@ -581,7 +604,7 @@ struct ExperimentDetailSheet: View {
             .navigationTitle("Experiment Details")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
@@ -636,14 +659,14 @@ struct ConfigManagerView: View {
             if let pack = store.stagedPack {
                 let d = diffSummary
                 Section("Pending Config") {
-                    LabeledContent("Source", value: pack.sourceName)
+                    CompatLabeledContent("Source", value: pack.sourceName)
                     if pack.isRemote {
-                        LabeledContent("Feature Count", value: String(pack.featureCount))
+                        CompatLabeledContent("Feature Count", value: String(pack.featureCount))
                     }
-                    LabeledContent("Key Count", value: String(pack.entries.count))
-                    LabeledContent("Expected Changes", value: String(localized: "\(d.added) New / \(d.updated) Updated"))
+                    CompatLabeledContent("Key Count", value: String(pack.entries.count))
+                    CompatLabeledContent("Expected Changes", value: String(localized: "\(d.added) New / \(d.updated) Updated"))
                     if d.skipped > 0 {
-                        LabeledContent("Excluded", value: String(d.skipped))
+                        CompatLabeledContent("Excluded", value: String(d.skipped))
                     }
                     Button {
                         asksApply = true
@@ -659,8 +682,8 @@ struct ConfigManagerView: View {
             }
 
             Section {
-                LabeledContent("Current Source", value: store.appliedSourceText)
-                LabeledContent("Config Version", value: store.remoteTimestamp ?? String(localized: "Not Synced"))
+                CompatLabeledContent("Current Source", value: store.appliedSourceText)
+                CompatLabeledContent("Config Version", value: store.remoteTimestamp ?? String(localized: "Not Synced"))
                 Button {
                     store.syncCatalog(stageForWrite: true)
                 } label: {
@@ -709,7 +732,7 @@ struct ConfigManagerView: View {
         .navigationTitle("Experiment Config")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 if store.showsActivity { ProgressView() }
             }
         }
@@ -717,13 +740,13 @@ struct ConfigManagerView: View {
             store.importConfigFile(from: url)
         }
         .sheet(isPresented: $showURLSheet) {
-            NavigationStack {
+            NavigationView {
                 Form {
                     Section {
-                        TextField("https://...", text: $urlDraft, axis: .vertical)
+                        CompatMultilineTextField("https://...", text: $urlDraft)
                             .font(.system(.footnote, design: .monospaced))
                             .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                            .compatAutocorrectionDisabled()
                     } header: {
                         Text("Remote JSON URL")
                     } footer: {
@@ -822,12 +845,12 @@ struct HotUpdateView: View {
     var body: some View {
         Form {
             Section("Current Status") {
-                LabeledContent("Version", value: store.hotUpdate?.versionHex ?? String(localized: "No Hot Update"))
-                LabeledContent("Hash", value: store.hotUpdate?.md5Short ?? String(localized: "None"))
+                CompatLabeledContent("Version", value: store.hotUpdate?.versionHex ?? String(localized: "No Hot Update"))
+                CompatLabeledContent("Hash", value: store.hotUpdate?.md5Short ?? String(localized: "None"))
                 if let hu = store.hotUpdate, hu.zipSize > 0 {
-                    LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: Int64(hu.zipSize), countStyle: .file))
+                    CompatLabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: Int64(hu.zipSize), countStyle: .file))
                 }
-                LabeledContent("Extracted Folder", value: (store.hotUpdate?.hasExtractedDir == true) ? String(localized: "Present") : String(localized: "None"))
+                CompatLabeledContent("Extracted Folder", value: (store.hotUpdate?.hasExtractedDir == true) ? String(localized: "Present") : String(localized: "None"))
             }
 
             Section {
@@ -867,7 +890,7 @@ struct HotUpdateView: View {
         .navigationTitle("Manage Hot Updates")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 if store.showsActivity { ProgressView() }
             }
         }
@@ -888,6 +911,7 @@ struct HotUpdateView: View {
 struct SessionLogView: View {
     @EnvironmentObject private var store: WCLabStore
     @State private var copied = false
+    @State private var showsShare = false
 
     private var text: String {
         store.activityLogs.isEmpty ? String(localized: "No activity yet.") : store.activityLogs.joined(separator: "\n")
@@ -904,7 +928,7 @@ struct SessionLogView: View {
         .navigationTitle("Log")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     UIPasteboard.general.string = text
                     copied = true
@@ -917,17 +941,18 @@ struct SessionLogView: View {
                 }
                 .disabled(store.activityLogs.isEmpty)
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                ShareLink(item: text) {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { showsShare = true } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
                 .disabled(store.activityLogs.isEmpty)
             }
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .navigationBarLeading) {
                 Button("Clear") { store.clearLog() }
                     .disabled(store.activityLogs.isEmpty)
             }
         }
+        .sheet(isPresented: $showsShare) { ShareSheet([text]) }
     }
 }
 
@@ -974,10 +999,10 @@ struct ContainerPickerView: View {
             }
 
             Section {
-                TextField("/private/var/mobile/Containers/Data/Application/…/mmexpt", text: $manualPath, axis: .vertical)
+                CompatMultilineTextField("/private/var/mobile/Containers/Data/Application/…/mmexpt", text: $manualPath)
                     .font(.footnote.monospaced())
                     .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                    .compatAutocorrectionDisabled()
                 Button("Add") {
                     store.addManualAccount(manualPath)
                     dismiss()

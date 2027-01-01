@@ -14,6 +14,9 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 out="$(mkdir -p "${1:-$root/build}" && cd "${1:-$root/build}" && pwd)"
 cd "$root"
 
+# 最低部署目标是 iOS 15，构建前确认没有混入 iOS 16+ API。
+python3 "$root/.github/scripts/check-ios15-compat.py"
+
 command -v ldid >/dev/null || { echo "缺少 ldid（巨魔 tipa 要用它伪签），brew install ldid" >&2; exit 1; }
 
 version="$(sed -n 's/^ *MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)"

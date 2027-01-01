@@ -45,11 +45,11 @@ Khi cả hai đều thất bại, lý do của từng chuỗi được ghi rõ, 
 
 ## Tương thích
 
-Bản thân hotd0g hỗ trợ **iOS 15.0 – 27.3 RC** (theo tài liệu upstream), nhưng app này yêu cầu **iOS 16.0 trở lên** (dùng NavigationStack và các API iOS 16 khác), nên không cài được trên iOS 15. Đã kiểm chứng trên iOS 27.0.1. `worse_query` dùng được đến iOS 27.3 beta 2 và cần alt flags trên iOS 26.x. Việc có truy cập được vùng chứa WeChat hay không lấy theo kết quả **Giới thiệu → Cài đặt hộp cát → Chạy tự kiểm tra hộp cát**.
+Nhánh này yêu cầu **iOS 15.0 trở lên**: đã thay NavigationStack, LabeledContent, ShareLink và các API iOS 16 bằng cách triển khai tương thích iOS 15 (cài được trên iPhone 7 / iOS 15.8.8). Bản thân hotd0g hỗ trợ **iOS 15.0 – 27.3 RC**. Đã kiểm chứng trên iOS 27.0.1; trên iOS 15.8.8 hãy kiểm tra quyền truy cập vùng chứa bằng Tự kiểm tra hộp cát. `worse_query` dùng được đến iOS 27.3 beta 2 và cần alt flags trên iOS 26.x. Việc có truy cập được vùng chứa WeChat hay không lấy theo kết quả **Giới thiệu → Cài đặt hộp cát → Chạy tự kiểm tra hộp cát**.
 
 Nếu khi ký báo profile không cho phép một group, hãy xoá dòng đó trong `WCLab.entitlements` — hotd0g vẫn chạy mà không cần group, và app không còn nhúng sẵn tên group nào.
 
-Người dùng TrollStore cài thẳng `.tipa`. Bản này được ldid ký giả với `com.apple.private.security.no-sandbox` (giữ vùng chứa riêng, bỏ hộp cát) và `AppDataContainers`, nên tiến trình đọc/ghi trực tiếp vùng chứa WeChat mà không cần khai thác, không phụ thuộc phiên bản iOS (miễn cài được TrollStore), tối thiểu iOS 16.0. Tự kiểm tra hộp cát sẽ hiện `direct: ok`.
+Người dùng TrollStore cài thẳng `.tipa`. Bản này được ldid ký giả với `com.apple.private.security.no-sandbox` (giữ vùng chứa riêng, bỏ hộp cát) và `AppDataContainers`, nên tiến trình đọc/ghi trực tiếp vùng chứa WeChat mà không cần khai thác, không phụ thuộc phiên bản iOS (miễn cài được TrollStore), tối thiểu iOS 15.0. Tự kiểm tra hộp cát sẽ hiện `direct: ok`.
 
 ## Tải về
 

@@ -45,11 +45,11 @@ hotd0g 不需要 App Group，所以**自签名 / 没有 Group 的证书也能用
 
 ## 兼容性
 
-hotd0g 上游支持 **iOS 15.0 – 27.3 RC**，但本 App 自身最低 **iOS 16.0**（用了 NavigationStack 等 iOS 16 API），iOS 15 上装不上；实测 iOS 27.0.1 可用；`worse_query` 在 iOS 27.3 beta 2 及以下可用，iOS 26.x 需要 alt flags。能否访问微信容器以“关于 → 沙盒设置 → 运行沙盒自检”的结果为准。
+本分支最低 **iOS 15.0**（已把 NavigationStack / LabeledContent / ShareLink 等 iOS 16 API 全部替换为 iOS 15 实现，iPhone 7 / iOS 15.8.8 可安装）；hotd0g 上游支持 **iOS 15.0 – 27.3 RC**；实测 iOS 27.0.1 可用；`worse_query` 在 iOS 27.3 beta 2 及以下可用，iOS 26.x 需要 alt flags。能否访问微信容器以“关于 → 沙盒设置 → 运行沙盒自检”的结果为准。
 
 签名时如果提示描述文件不允许某个 Group，把 `WCLab.entitlements` 里对应的那行删掉即可——侧载版不依赖 Group 也能通过 hotd0g 工作，App 里也不会再内置任何 Group 名字。
 
-巨魔（TrollStore）用户直接装 `.tipa`。它用 ldid 伪签了 `com.apple.private.security.no-sandbox`（保留自己的容器、去掉沙盒）加 `AppDataContainers`，进程不走逃逸就能直接读写微信容器，不受 iOS 版本限制（装得上巨魔即可），最低系统 16.0。沙盒自检会显示 `direct: ok`。
+巨魔（TrollStore）用户直接装 `.tipa`。它用 ldid 伪签了 `com.apple.private.security.no-sandbox`（保留自己的容器、去掉沙盒）加 `AppDataContainers`，进程不走逃逸就能直接读写微信容器，不受 iOS 版本限制（装得上巨魔即可），最低系统 15.0（需先能在该设备上安装 TrollStore）。沙盒自检会显示 `direct: ok`。iOS 15.8.7–15.8.8 的 A9–A11 设备（含 iPhone 7）请用 [TrollRestore](https://ios.cfw.guide/installing-trollstore-trollrestore/) 安装 TrollStore（TrollInstallerX 已失效）。
 
 ## 下载
 

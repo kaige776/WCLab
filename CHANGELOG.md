@@ -1,5 +1,12 @@
 # 更新日志
 
+## iOS 15 兼容分支
+
+- 最低部署目标降至 iOS 15.0（iPhone 7 / iOS 15.8.8 可安装）
+- 将 NavigationStack、LabeledContent、ShareLink、presentationDetents、autocorrectionDisabled、TextField(axis:) 等 iOS 16 API 改为兼容实现
+- iOS 15 同视图仅支持单个 sheet / alert，合并了首页与备份、彩蛋页的弹窗状态
+- 替换 iOS 16+ 才有的 SF Symbols 名称，保证图标在 iOS 15 正常显示
+
 ## 2.0.6
 
 - 新增：实验配置里的「恢复官方配置」——灰度改乱后，一键删除微信下发的实验缓存，让微信重新拉取；删除前自动备份，免打扰设置不受影响

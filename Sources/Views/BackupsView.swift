@@ -2,11 +2,23 @@
 // Copyright (C) 2026 huamidev
 import SwiftUI
 
+private enum BackupAlert: Identifiable {
+    case restore(BackupItem)
+    case deleteAll
+    case delete(BackupItem)
+
+    var id: String {
+        switch self {
+        case .restore(let item): return "restore-\(item.name)"
+        case .deleteAll: return "deleteAll"
+        case .delete(let item): return "delete-\(item.name)"
+        }
+    }
+}
+
 struct BackupsView: View {
     @EnvironmentObject private var store: WCLabStore
-    @State private var restoring: BackupItem?
-    @State private var deleting: BackupItem?
-    @State private var asksClearAll = false
+    @State private var alert: BackupAlert?
 
     var body: some View {
         List {
@@ -46,7 +58,7 @@ struct BackupsView: View {
                             .foregroundStyle(.secondary)
                         HStack {
                             Button("Restore This Backup") {
-                                restoring = item
+                                alert = .restore(item)
                             }
                             .disabled(!store.sandboxReady)
                             Spacer()
@@ -58,51 +70,57 @@ struct BackupsView: View {
                     .padding(.vertical, 4)
                 }
                 .swipeActions(allowsFullSwipe: false) {
-                    Button("Delete") { deleting = item }
+                    Button("Delete") { alert = .delete(item) }
                         .tint(.red)
                 }
             }
         }
         .navigationTitle("Backups")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Clear", role: .destructive) { asksClearAll = true }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button("Clear", role: .destructive) { alert = .deleteAll }
                     .tint(.red)
                     .disabled(store.backups.isEmpty)
             }
         }
         .disabled(store.isBusy)
         .refreshable { store.refreshBackups() }
-        .alert("Restore This Backup?", isPresented: Binding(
-            get: { restoring != nil },
-            set: { if !$0 { restoring = nil } }
+        .alert("Backups", isPresented: Binding(
+            get: { alert != nil },
+            set: { if !$0 { alert = nil } }
         )) {
-            Button("Cancel", role: .cancel) { restoring = nil }
-            Button("Restore", role: .destructive) {
-                if let b = restoring { store.restoreBackup(b) }
-                restoring = nil
+            Button("Cancel", role: .cancel) { alert = nil }
+            switch alert {
+            case .restore(let item):
+                Button("Restore", role: .destructive) {
+                    store.restoreBackup(item)
+                    alert = nil
+                }
+            case .deleteAll:
+                Button("Clear", role: .destructive) {
+                    store.deleteAllBackups()
+                    alert = nil
+                }
+            case .delete(let item):
+                Button("Delete", role: .destructive) {
+                    store.deleteBackup(item)
+                    alert = nil
+                }
+            case nil:
+                EmptyView()
             }
         } message: {
-            Text(restoring?.accountLabel.map { String(localized: "The cache files in this backup will be written back to the WeChat mmexpt directory of account \($0). Make sure WeChat is fully closed.") }
-                 ?? String(localized: "The cache files in this backup will be written back to the WeChat mmexpt directory. Make sure WeChat is fully closed."))
-        }
-        .alert("Delete All Backups?", isPresented: $asksClearAll) {
-            Button("Cancel", role: .cancel) {}
-            Button("Clear", role: .destructive) { store.deleteAllBackups() }
-        } message: {
-            Text("This deletes \(store.backups.count) local backups. The WeChat cache isn't changed.")
-        }
-        .alert("Delete This Backup?", isPresented: Binding(
-            get: { deleting != nil },
-            set: { if !$0 { deleting = nil } }
-        )) {
-            Button("Cancel", role: .cancel) { deleting = nil }
-            Button("Delete", role: .destructive) {
-                if let b = deleting { store.deleteBackup(b) }
-                deleting = nil
+            switch alert {
+            case .restore(let item):
+                Text(item.accountLabel.map { String(localized: "The cache files in this backup will be written back to the WeChat mmexpt directory of account \($0). Make sure WeChat is fully closed.") }
+                     ?? String(localized: "The cache files in this backup will be written back to the WeChat mmexpt directory. Make sure WeChat is fully closed."))
+            case .deleteAll:
+                Text("This deletes \(store.backups.count) local backups. The WeChat cache isn't changed.")
+            case .delete:
+                Text("Only the local backup files are removed. The WeChat cache isn't changed.")
+            case nil:
+                EmptyView()
             }
-        } message: {
-            Text("Only the local backup files are removed. The WeChat cache isn't changed.")
         }
     }
 }

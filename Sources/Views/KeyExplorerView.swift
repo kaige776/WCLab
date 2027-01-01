@@ -72,7 +72,7 @@ struct KeyExplorerView: View {
         .navigationTitle("Keys")
         .searchable(text: $search, prompt: "Search keys or values")
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .navigationBarLeading) {
                 Menu {
                     Button {
                         onlyLab = false
@@ -89,7 +89,7 @@ struct KeyExplorerView: View {
                 }
                 .disabled(store.allEntries.isEmpty)
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     editingDraft = KeyDraft(originalKey: nil, key: "", value: "1")
                 } label: {
@@ -133,20 +133,20 @@ struct KeyEditorView: View {
     @State private var verifyReport: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Form {
                 Section("Key") {
                     TextField("clicfg_...", text: $draft.key)
                         .font(.system(.subheadline, design: .monospaced))
                         .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                        .compatAutocorrectionDisabled()
                         .disabled(draft.originalKey != nil)
                 }
                 Section("Value") {
                     TextField("Value", text: $draft.value)
                         .font(.system(.subheadline, design: .monospaced))
                         .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                        .compatAutocorrectionDisabled()
                 }
                 if let orig = draft.originalKey {
                     Section {
