@@ -174,11 +174,13 @@ struct KeyEditorView: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Write") {
+                    Button {
                         store.writeCustomKey(key: draft.key, value: draft.value)
                         dismiss()
+                    } label: {
+                        Text("Write")
+                            .fontWeight(.semibold)
                     }
-                    .fontWeight(.semibold)
                     .disabled(draft.key.trimmingCharacters(in: .whitespaces).isEmpty
                               || draft.value.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

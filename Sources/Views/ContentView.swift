@@ -765,11 +765,13 @@ struct ConfigManagerView: View {
                         Button("Cancel") { showURLSheet = false }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
+                        Button {
                             store.updateRemoteURL(urlDraft)
                             showURLSheet = false
+                        } label: {
+                            Text("Save")
+                                .fontWeight(.semibold)
                         }
-                        .fontWeight(.semibold)
                     }
                 }
             }
